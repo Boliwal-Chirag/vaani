@@ -22,6 +22,7 @@ USER vaani:vaani
 COPY --from=builder /workspace/target/*.jar app.jar
 
 ENV PORT=8080
+ENV JAVA_TOOL_OPTIONS="-Xmx300m"
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

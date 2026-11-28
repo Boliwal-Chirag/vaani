@@ -12,21 +12,18 @@ import org.springframework.web.filter.CorsFilter;
 @Configuration
 public class CorsConfig {
 
-    @Value("${app.cors.allowed-origin:}")
-    private String allowedOrigin;
+    @Value("${app.cors.allowed-origins:${CORS_ALLOWED_ORIGINS:*}}")
+    private String allowedOrigins;
 
     @Bean
     public CorsFilter corsFilter() {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowCredentials(true);
-        config.addAllowedOrigin("http://localhost:5173");
-        config.addAllowedOrigin("http://localhost:3000");
-        config.addAllowedOriginPattern("https://*.vercel.app");
-
-        if (allowedOrigin != null && !allowedOrigin.isBlank()) {
-            Arrays.stream(allowedOrigin.split(","))
+        if (allowedOrigins == null || allowedOrigins.isBlank() || "*".equals(allowedOrigins.trim())) {
+            config.addAllowedOriginPattern("*");
+        } else {
+            Arrays.stream(allowedOrigins.split(","))
                     .map(String::trim)
                     .filter(s -> !s.isEmpty())
                     .forEach(origin -> {
@@ -39,7 +36,7 @@ public class CorsConfig {
         }
 
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
+        config.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
         config.setMaxAge(3600L);
 
         source.registerCorsConfiguration("/**", config);
