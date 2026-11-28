@@ -212,13 +212,22 @@ interface ConfirmResult {
 
 ### Voice
 
-`POST /voice/transcriptions` takes `multipart/form-data` with a single `audio` field. The frontend uploads what `MediaRecorder` produces (`audio/webm;codecs=opus`, or `audio/mp4` on iOS). The backend must accept both. It returns:
+`POST /voice/transcriptions` takes `multipart/form-data` with a single `audio` field.
+
+**Audio format (changed):** Gemini only accepts WAV, MP3, AIFF, AAC, OGG and FLAC, and browsers record WebM or MP4, so the frontend converts the recording to WAV before uploading: decode with `AudioContext`, resample to 16 kHz, mono, 16-bit PCM, and send it as `audio/wav`. A 5 to 10 second command is a few hundred KB. The backend limit is 5 MB per upload.
+
+The backend accepts `audio/wav` (the format the frontend must send) and, best effort, `audio/mpeg`, `audio/ogg`, `audio/flac`, `audio/aac` and `audio/aiff`. Any other type returns `VALIDATION_ERROR` (400). Raw `audio/webm` and `audio/mp4` are not supported.
+
+It returns:
 
 ```json
 { "transcript": "Rahul ko paanch rice bag becha 2500 mein..." }
 ```
 
-Failure returns `LLM_UNAVAILABLE` (502). If the Wispr Flow rules require client-side dictation, the frontend skips this endpoint and calls `/assistant/commands` with the dictated text.
+- An empty transcript (`""`) means no speech was heard. The frontend shows "I didn't catch that" and does not call `/assistant/commands`.
+- Hindi words are returned in Roman letters and numbers as digits. The frontend shows the transcript as an editable preview before sending it as a command.
+- Failure returns `LLM_UNAVAILABLE` (502).
+- If the Wispr Flow rules require client-side dictation, or the upload fails, the frontend skips this endpoint and calls `/assistant/commands` with the dictated or typed text. The assistant also accepts speech-recognition output, including Devanagari script and spoken number words ("do hazaar paanch sau").
 
 ### Assistant
 
