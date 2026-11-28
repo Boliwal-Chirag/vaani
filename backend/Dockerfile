@@ -1,27 +1,21 @@
 # Multi-stage Docker build for VAANI Spring Boot backend
 # Stage 1: Build the JAR with Maven & Java 21
-FROM maven:3.9-eclipse-temurin-21-alpine AS builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /workspace
 
-# Cache dependencies
+COPY settings.xml /root/.m2/settings.xml
 COPY pom.xml .
-RUN mvn dependency:go-offline -B || true
+RUN mvn -B -q dependency:go-offline -Dmaven.wagon.http.retryHandler.count=5 || true
 
-# Copy source code and package application
 COPY src ./src
-RUN mvn clean package -DskipTests -B
+RUN mvn -B clean package -DskipTests -Dmaven.wagon.http.retryHandler.count=5
 
 # Stage 2: Minimal runtime image with JRE 21
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre
 WORKDIR /app
-
-# Run as non-privileged user for security
-RUN addgroup -S vaani && adduser -S vaani -G vaani
-USER vaani:vaani
 
 COPY --from=builder /workspace/target/*.jar app.jar
 
-ENV PORT=8080
 ENV JAVA_TOOL_OPTIONS="-Xmx300m"
 EXPOSE 8080
 
