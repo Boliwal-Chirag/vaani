@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-cream font-sans text-[16px] leading-[1.45] text-ink antialiased;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { @apply select-none; touch-action: manipulation; }
+  /* Dark ring + offset gap stays visible on cream, white and leaf-green surfaces alike. */
+  :focus-visible { outline: 2px solid #16493a; outline-offset: 2px; }
+  input, select, textarea { font-size: 16px; } /* stops iOS zoom on focus */
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .tap { @apply min-h-[44px] min-w-[44px]; }
+
+  /* Paper surface: flat, bordered. Used for lists and summaries. */
+  .slip { @apply rounded-2xl border border-cream-line bg-white shadow-slip; }
+
+  .btn {
+    @apply tap inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-[16px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-lg { @apply min-h-[56px] rounded-2xl text-[17px]; }
+  .btn-primary { @apply btn bg-leaf text-white active:bg-leaf-dark; }
+  .btn-ghost { @apply btn border border-cream-edge bg-white text-ink active:bg-cream-deep; }
+  .btn-danger { @apply btn border border-brick/40 bg-white text-brick active:bg-brick-light; }
+  .btn-quiet { @apply btn text-leaf active:bg-leaf-light; }
+
+  .field {
+    @apply tap min-h-[48px] w-full rounded-xl border border-cream-edge bg-white px-3.5 text-ink placeholder:text-ink-faint;
+  }
+  .label { @apply mb-1.5 block text-[14px] font-semibold text-ink; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+
+  /* ---------- voice waveform (CSS only) ---------- */
+  .wave-bar {
+    @apply w-1.5 origin-center rounded-full;
+    height: 100%;
+    transform: scaleY(var(--lo, .2));
+    transition: transform .3s ease, background-color .3s ease;
+  }
+  /* Static states (also what reduced-motion users see): the shape alone tells the state apart. */
+  .wave-bar[data-s="listening"],
+  .wave-bar[data-s="speaking"] { transform: scaleY(var(--hi, 1)); }
+  .wave-bar[data-s="processing"] { transform: scaleY(calc(var(--lo, .2) + .25)); }
+}
+
+/* Ledger helpers */
+.dash-rule { border-top: 1.5px dashed #ded0b0; }
+.double-rule { border-top: 3px double #9c8d68; }
+/* the red margin line of a khata page */
+.margin-rule::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 14px;
+  width: 4px;
+  border-left: 1px solid rgb(176 48 31 / .35);
+  border-right: 1px solid rgb(176 48 31 / .35);
+  pointer-events: none;
+}
