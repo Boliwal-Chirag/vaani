@@ -1,6 +1,6 @@
 package com.vaani.service;
 
-import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import com.vaani.dto.TaskDto;
 import com.vaani.entity.Task;
 import com.vaani.exception.ResourceNotFoundException;
@@ -29,7 +29,7 @@ public class TaskService {
         if (!"PENDING".equals(status) && !"DONE".equals(status)) {
             throw new ValidationException("status must be PENDING or DONE, got: " + status);
         }
-        return taskRepo.findByBusinessIdAndStatusOrderByDueAtAsc(SeedConfig.BIZ_ID, status)
+        return taskRepo.findByBusinessIdAndStatusOrderByDueAtAsc(TenantContext.businessId(), status)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -38,7 +38,7 @@ public class TaskService {
     @Transactional(readOnly = true)
     public List<TaskDto> findDue() {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        return taskRepo.findDueTasks(SeedConfig.BIZ_ID, now)
+        return taskRepo.findDueTasks(TenantContext.businessId(), now)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -50,7 +50,7 @@ public class TaskService {
      */
     @Transactional
     public TaskDto complete(String id) {
-        Task t = taskRepo.findById(id)
+        Task t = taskRepo.findOwnedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found: " + id));
 
         if ("PAYMENT_FOLLOWUP".equals(t.getType())) {

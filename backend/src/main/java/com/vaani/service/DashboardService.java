@@ -1,6 +1,6 @@
 package com.vaani.service;
 
-import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import com.vaani.dto.CustomerDto;
 import com.vaani.dto.DashboardDto;
 import com.vaani.dto.ProductDto;
@@ -51,8 +51,8 @@ public class DashboardService {
         OffsetDateTime startOfDay = today.atStartOfDay(clock.getZone()).toOffsetDateTime();
         OffsetDateTime endOfDay = startOfDay.plusDays(1);
 
-        long todaySales = saleRepo.sumTodaySales(SeedConfig.BIZ_ID, startOfDay, endOfDay);
-        long todayCollected = paymentRepo.sumTodayPayments(SeedConfig.BIZ_ID, startOfDay, endOfDay);
+        long todaySales = saleRepo.sumTodaySales(TenantContext.businessId(), startOfDay, endOfDay);
+        long todayCollected = paymentRepo.sumTodayPayments(TenantContext.businessId(), startOfDay, endOfDay);
 
         // All customers — already sorted balance desc, name asc
         List<CustomerDto> allCustomers = customerService.findAll();
@@ -68,12 +68,12 @@ public class DashboardService {
                 .limit(3)
                 .toList();
 
-        List<ProductDto> lowStock = productRepo.findLowStock(SeedConfig.BIZ_ID)
+        List<ProductDto> lowStock = productRepo.findLowStock(TenantContext.businessId())
                 .stream()
                 .map(productService::toDto)
                 .toList();
 
-        int dueTaskCount = taskRepo.findDueTasks(SeedConfig.BIZ_ID, now).size();
+        int dueTaskCount = taskRepo.findDueTasks(TenantContext.businessId(), now).size();
 
         return new DashboardDto(
                 todaySales,

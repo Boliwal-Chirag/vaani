@@ -6,6 +6,7 @@ import com.vaani.ai.LlmExtraction;
 import com.vaani.ai.LlmService;
 import com.vaani.config.ClockConfig;
 import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import com.vaani.dto.AssistantRequest;
 import com.vaani.dto.AssistantResponse;
 import com.vaani.dto.CancelResultDto;
@@ -117,8 +118,8 @@ public class AssistantService {
         Task linkedTask = null;
         String taskContext = "none";
         if (request.taskId() != null && !request.taskId().isBlank()) {
-            linkedTask = taskRepo.findByIdWithCustomer(request.taskId())
-                    .or(() -> taskRepo.findById(request.taskId()))
+            linkedTask = taskRepo.findOwnedByIdWithCustomer(request.taskId())
+                    .or(() -> taskRepo.findOwnedById(request.taskId()))
                     .orElse(null);
             if (linkedTask != null) {
                 String custName = "Customer";
@@ -126,7 +127,7 @@ public class AssistantService {
                     try {
                         custName = linkedTask.getCustomer().getName();
                     } catch (Exception e) {
-                        custName = customerRepo.findById(linkedTask.getCustomer().getId())
+                        custName = customerRepo.findOwnedById(linkedTask.getCustomer().getId())
                                 .map(Customer::getName)
                                 .orElse("Customer");
                     }
@@ -138,10 +139,10 @@ public class AssistantService {
 
         // 2. Extract structured data from LLM
         LlmExtraction extraction = llmService.extract(
-                conversationId,
+                conversationKey(conversationId),
                 request.message(),
                 taskContext,
-                SeedConfig.BIZ_ID
+                TenantContext.businessId()
         );
 
         String intent = extraction.getIntent() != null ? extraction.getIntent().toUpperCase() : "UNKNOWN";
@@ -165,7 +166,7 @@ public class AssistantService {
     @Transactional
     public ConfirmResultDto confirmAction(String actionId) {
         // 1. Load assistant_actions row with pessimistic write lock (SELECT ... FOR UPDATE)
-        AssistantAction action = assistantActionRepo.findByIdForUpdate(actionId)
+        AssistantAction action = assistantActionRepo.findOwnedForUpdate(actionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Action not found: " + actionId));
 
         if ("EXECUTED".equals(action.getStatus())) {
@@ -204,10 +205,10 @@ public class AssistantService {
         }
 
         Business business = new Business();
-        business.setId(SeedConfig.BIZ_ID);
+        business.setId(TenantContext.businessId());
 
         for (SaleProposalDto.ItemRef item : proposal.items()) {
-            if (!productRepo.existsById(item.productId())) {
+            if (productRepo.findOwnedById(item.productId()).isEmpty()) {
                 throw new ValidationException("Product not found: " + item.productId());
             }
         }
@@ -222,7 +223,7 @@ public class AssistantService {
             customer.setName(proposal.customer().name());
             customerRepo.save(customer);
         } else {
-            customer = customerRepo.findById(proposal.customer().id())
+            customer = customerRepo.findOwnedById(proposal.customer().id())
                     .orElseThrow(() -> new ValidationException("Customer not found: " + proposal.customer().id()));
         }
 
@@ -235,7 +236,7 @@ public class AssistantService {
 
         for (SaleProposalDto.ItemRef item : proposal.items()) {
             String saleItemId = "item-" + UUID.randomUUID().toString().substring(0, 8);
-            Product product = productRepo.findById(item.productId()).orElseThrow();
+            Product product = productRepo.findOwnedById(item.productId()).orElseThrow();
             SaleItem saleItem = new SaleItem(saleItemId, sale, product, item.quantity(), item.unitPrice());
             saleItemRepo.save(saleItem);
         }
@@ -262,7 +263,7 @@ public class AssistantService {
         // 7. Insert stock_movements per item
         for (SaleProposalDto.ItemRef item : proposal.items()) {
             String smId = "sm-" + UUID.randomUUID().toString().substring(0, 8);
-            Product product = productRepo.findById(item.productId()).orElseThrow();
+            Product product = productRepo.findOwnedById(item.productId()).orElseThrow();
             StockMovement sm = new StockMovement(smId, product, -item.quantity(), "SALE", saleId, now);
             stockMovementRepo.save(sm);
         }
@@ -274,7 +275,7 @@ public class AssistantService {
                 String taskId = "task-" + UUID.randomUUID().toString().substring(0, 8);
                 Customer taskCust = null;
                 if (taskDto.customerId() != null) {
-                    taskCust = customerRepo.findById(taskDto.customerId()).orElse(customer);
+                    taskCust = customerRepo.findOwnedById(taskDto.customerId()).orElse(customer);
                 } else if ("PAYMENT_FOLLOWUP".equals(taskDto.type())) {
                     taskCust = customer;
                 }
@@ -340,9 +341,9 @@ public class AssistantService {
         }
 
         Business business = new Business();
-        business.setId(SeedConfig.BIZ_ID);
+        business.setId(TenantContext.businessId());
 
-        Customer customer = customerRepo.findById(proposal.customer().id())
+        Customer customer = customerRepo.findOwnedById(proposal.customer().id())
                 .orElseThrow(() -> new ValidationException("Customer not found: " + proposal.customer().id()));
 
         OffsetDateTime now = OffsetDateTime.now(clock).atZoneSameInstant(ClockConfig.ZONE_KOLKATA).toOffsetDateTime();
@@ -352,7 +353,7 @@ public class AssistantService {
         paymentRepo.save(payment);
 
         if (proposal.settlesTaskId() != null && !proposal.settlesTaskId().isBlank()) {
-            taskRepo.findById(proposal.settlesTaskId()).ifPresent(task -> {
+            taskRepo.findOwnedById(proposal.settlesTaskId()).ifPresent(task -> {
                 if (!"DONE".equals(task.getStatus())) {
                     task.setStatus("DONE");
                     taskRepo.save(task);
@@ -409,11 +410,11 @@ public class AssistantService {
         }
 
         Business business = new Business();
-        business.setId(SeedConfig.BIZ_ID);
+        business.setId(TenantContext.businessId());
 
         Customer customer = null;
         if (proposal.customerId() != null && !proposal.customerId().isBlank()) {
-            customer = customerRepo.findById(proposal.customerId()).orElse(null);
+            customer = customerRepo.findOwnedById(proposal.customerId()).orElse(null);
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock).atZoneSameInstant(ClockConfig.ZONE_KOLKATA).toOffsetDateTime();
@@ -478,8 +479,8 @@ public class AssistantService {
         List<SaleProposalDto.ItemRef> items = new ArrayList<>();
 
         for (SaleItemInput item : itemInputs) {
-            Product product = productRepo.findById(item.productId())
-                    .orElseGet(() -> productRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID).stream()
+            Product product = productRepo.findOwnedById(item.productId())
+                    .orElseGet(() -> productRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId()).stream()
                             .filter(p -> p.getId().equals(item.productId()))
                             .findFirst()
                             .orElseThrow(() -> new ValidationException("Product not found: " + item.productId())));
@@ -577,7 +578,7 @@ public class AssistantService {
 
     @Transactional
     public ProposedActionDto patchAction(String actionId, PatchActionRequestDto request) {
-        AssistantAction action = assistantActionRepo.findById(actionId)
+        AssistantAction action = assistantActionRepo.findOwnedById(actionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Action not found: " + actionId));
 
         if (!"PENDING_CONFIRMATION".equals(action.getStatus())) {
@@ -615,7 +616,7 @@ public class AssistantService {
             Boolean isNew = patch.customer().isNew();
 
             if (custId != null && !custId.isBlank()) {
-                Customer existing = customerRepo.findById(custId).orElse(null);
+                Customer existing = customerRepo.findOwnedById(custId).orElse(null);
                 if (existing != null) {
                     customerRef = new SaleProposalDto.CustomerRef(existing.getId(), existing.getName(), false);
                 } else {
@@ -627,7 +628,7 @@ public class AssistantService {
                     }
                 }
             } else if (custName != null && !custName.isBlank()) {
-                List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+                List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
                 NameResolver.ResolutionResult<Customer> res = nameResolver.resolveCustomer(custName, allCustomers);
                 if (res.getStatus() == NameResolver.ResolutionResult.Status.SINGLE) {
                     Customer matched = res.getMatches().get(0);
@@ -654,8 +655,8 @@ public class AssistantService {
         }
 
         for (PatchActionRequestDto.PatchItem item : patchItems) {
-            Product product = productRepo.findById(item.productId())
-                    .orElseGet(() -> productRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID).stream()
+            Product product = productRepo.findOwnedById(item.productId())
+                    .orElseGet(() -> productRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId()).stream()
                             .filter(p -> p.getId().equals(item.productId()))
                             .findFirst()
                             .orElseThrow(() -> new ValidationException("Product not found: " + item.productId())));
@@ -809,7 +810,7 @@ public class AssistantService {
 
     @Transactional
     public CancelResultDto cancelAction(String actionId) {
-        AssistantAction action = assistantActionRepo.findById(actionId)
+        AssistantAction action = assistantActionRepo.findOwnedById(actionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Action not found: " + actionId));
 
         if ("EXECUTED".equals(action.getStatus())) {
@@ -831,7 +832,7 @@ public class AssistantService {
         List<WarningDto> warnings = new ArrayList<>();
 
         // 1. Resolve Customer
-        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
         String extractedCustName = extraction.getCustomerName();
         NameResolver.ResolutionResult<Customer> custResult = nameResolver.resolveCustomer(extractedCustName, allCustomers);
 
@@ -860,7 +861,7 @@ public class AssistantService {
         }
 
         // 2. Resolve Products & Check Stock
-        List<Product> allProducts = productRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+        List<Product> allProducts = productRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
         Map<String, Product> productMap = allProducts.stream()
                 .collect(Collectors.toMap(Product::getId, p -> p));
 
@@ -949,7 +950,7 @@ public class AssistantService {
     private AssistantResponse handleRecordPayment(String conversationId, String userMessage,
                                                   LlmExtraction extraction, Task linkedTask) {
         List<WarningDto> warnings = new ArrayList<>();
-        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
 
         // 1. Resolve Customer
         Customer customer = null;
@@ -958,7 +959,7 @@ public class AssistantService {
                 customer = linkedTask.getCustomer();
                 customer.getName();
             } catch (Exception e) {
-                customer = customerRepo.findById(linkedTask.getCustomer().getId()).orElse(null);
+                customer = customerRepo.findOwnedById(linkedTask.getCustomer().getId()).orElse(null);
             }
         } else if (extraction.getCustomerName() != null && !extraction.getCustomerName().isBlank()) {
             NameResolver.ResolutionResult<Customer> custResult = nameResolver.resolveCustomer(extraction.getCustomerName(), allCustomers);
@@ -1089,7 +1090,7 @@ public class AssistantService {
             return new AssistantResponse(conversationId, "CLARIFICATION", reply, null);
         }
 
-        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+        List<Customer> allCustomers = customerRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
         NameResolver.ResolutionResult<Customer> result = nameResolver.resolveCustomer(custQuery, allCustomers);
 
         if (result.getStatus() == NameResolver.ResolutionResult.Status.MULTIPLE) {
@@ -1135,7 +1136,7 @@ public class AssistantService {
             return new AssistantResponse(conversationId, "CLARIFICATION", reply, null);
         }
 
-        List<Product> allProducts = productRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID);
+        List<Product> allProducts = productRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId());
         NameResolver.ResolutionResult<Product> result = nameResolver.resolveProduct(prodQuery, allProducts);
 
         if (result.getStatus() == NameResolver.ResolutionResult.Status.NONE) {
@@ -1187,12 +1188,19 @@ public class AssistantService {
                 null,
                 now
         );
+        actionEntity.setBusinessId(TenantContext.businessId());
         assistantActionRepo.save(actionEntity);
     }
 
     private void recordTurn(String conversationId, String userMessage, String assistantReply) {
-        llmService.recordTurn(conversationId, "user", userMessage);
-        llmService.recordTurn(conversationId, "model", assistantReply);
+        String key = conversationKey(conversationId);
+        llmService.recordTurn(key, "user", userMessage);
+        llmService.recordTurn(key, "model", assistantReply);
+    }
+
+    private String conversationKey(String conversationId) {
+        String businessId = TenantContext.businessId();
+        return SeedConfig.BIZ_ID.equals(businessId) ? conversationId : businessId + ":" + conversationId;
     }
 
     private String buildSaleReply(SaleProposalDto proposal) {

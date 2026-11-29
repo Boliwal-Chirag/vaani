@@ -3,6 +3,7 @@ import type {
   AssistantRequest,
   AssistantResponse,
   ConfirmResult,
+  CreateProductInput,
   Customer,
   CustomerDetail,
   Dashboard,
@@ -25,6 +26,7 @@ export const getDashboard = () => request<Dashboard>("GET", "/dashboard");
 export const getCustomers = () => request<Customer[]>("GET", "/customers");
 export const getCustomer = (id: string) => request<CustomerDetail>("GET", `/customers/${encodeURIComponent(id)}`);
 export const getProducts = () => request<Product[]>("GET", "/products");
+export const createProduct = (body: CreateProductInput) => request<Product>("POST", "/products", { body });
 export const getSales = () => request<Sale[]>("GET", "/sales");
 export const getTasks = (status: "PENDING" | "DONE" = "PENDING") =>
   request<Task[]>("GET", `/tasks?status=${status}`);

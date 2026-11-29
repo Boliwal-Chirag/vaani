@@ -3,7 +3,7 @@ package com.vaani.controller;
 import com.vaani.ai.ConversationTurn;
 import com.vaani.ai.GeminiClient;
 import com.vaani.ai.LlmExtraction;
-import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Profile;
@@ -28,7 +28,7 @@ public class DevController {
     @PostMapping("/extract")
     public LlmExtraction extract(@Valid @RequestBody DevExtractRequest req) {
         String taskContext = req.taskContext() != null ? req.taskContext() : "none";
-        return geminiClient.extract(req.message(), taskContext, List.of(), SeedConfig.BIZ_ID);
+        return geminiClient.extract(req.message(), taskContext, List.of(), TenantContext.businessId());
     }
 
     public record DevExtractRequest(

@@ -3,6 +3,12 @@ import { cancelAction, confirmAction, handleCommand, inr, MockHttpError, patchAc
 import { balanceOf, db, DAY, ledgerOf, resetDb, sameIstDay, type DbProduct, type DbTask } from "./db";
 import { toIso } from "./time";
 
+const mockUsers = new Map<string, { password: string; id: string; businessId: string; shopName: string }>();
+const authReply = (email: string, user: { id: string; businessId: string; shopName: string }) => ({
+  accessToken: `mock-${user.businessId}`, tokenType: "Bearer", expiresIn: 43_200,
+  account: { id: user.id, email, businessId: user.businessId, shopName: user.shopName },
+});
+
 const toProduct = (p: DbProduct): Product => ({
   id: p.id, name: p.name, unit: p.unit, price: p.price,
   currentStock: p.stock, lowStockThreshold: p.threshold, isLowStock: p.stock < p.threshold,
@@ -37,6 +43,21 @@ function dashboard(): Dashboard {
 
 type Handler = (m: RegExpMatchArray, query: URLSearchParams, body: unknown) => unknown;
 const routes: [string, RegExp, Handler][] = [
+  ["POST", /^\/auth\/register$/, (_m, _q, body) => {
+    const input = body as { shopName: string; email: string; password: string };
+    const email = input.email.trim().toLowerCase();
+    if (mockUsers.has(email)) throw new MockHttpError(409, "ACCOUNT_EXISTS", "An account with this email already exists");
+    const user = { password: input.password, id: `user-${Date.now()}`, businessId: `biz-${Date.now()}`, shopName: input.shopName.trim() };
+    mockUsers.set(email, user);
+    return authReply(email, user);
+  }],
+  ["POST", /^\/auth\/login$/, (_m, _q, body) => {
+    const input = body as { email: string; password: string };
+    const email = input.email.trim().toLowerCase();
+    const user = mockUsers.get(email);
+    if (!user || user.password !== input.password) throw new MockHttpError(401, "INVALID_CREDENTIALS", "Email or password is incorrect");
+    return authReply(email, user);
+  }],
   ["GET", /^\/health$/, () => ({ status: "ok" })],
   ["GET", /^\/dashboard$/, () => dashboard()],
   ["GET", /^\/customers$/, () => customersSorted()],
@@ -46,6 +67,12 @@ const routes: [string, RegExp, Handler][] = [
     return { ...toCustomer(id), ledger: ledgerOf(id) };
   }],
   ["GET", /^\/products$/, () => db.products.map(toProduct).sort((a, b) => a.name.localeCompare(b.name))],
+  ["POST", /^\/products$/, (_m, _q, body) => {
+    const input = body as { name: string; unit: string; price: number; currentStock: number; lowStockThreshold: number; aliases?: string };
+    const product = { id: `prod-mock-${Date.now()}`, name: input.name, unit: input.unit, price: input.price, stock: input.currentStock, threshold: input.lowStockThreshold, aliases: (input.aliases ?? "").split(",").map((x) => x.trim()).filter(Boolean) };
+    db.products.push(product);
+    return toProduct(product);
+  }],
   ["GET", /^\/sales$/, () =>
     db.sales.slice().sort((a, b) => b.ts - a.ts).slice(0, 20).map((s): Sale => ({
       id: s.id, date: toIso(s.ts), customerId: s.customerId,
