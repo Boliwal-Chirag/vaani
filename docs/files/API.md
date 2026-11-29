@@ -1,11 +1,11 @@
-# VAANI API Contract (prototype v0.1)
+# VAANI API Contract (prototype v0.2)
 
 This file is the source of truth for the frontend and the backend. Any change to a shape, endpoint or rule goes through a PR that edits this file and is approved by both people.
 
 ## 1. Conventions
 
 - **Base URL:** `/api/v1`. JSON only (except the audio upload). Field names are camelCase.
-- **No auth.** The backend uses one seeded business. `business_id` exists in the DB but is never exposed.
+- **Authentication:** `POST /auth/register` creates an email/password account and a new, empty shop. `POST /auth/login` returns a bearer access token. Every other API route except `GET /health` requires `Authorization: Bearer <accessToken>`. The verified token determines the current `business_id`; clients cannot choose a shop ID for data queries.
 - **IDs** are opaque strings. The frontend never parses them.
 - **Money** is an integer in rupees (no decimals, no floats). This is a deliberate prototype shortcut. The frontend formats with `Intl.NumberFormat("en-IN")`.
 - **Dates** are ISO 8601 with offset, e.g. `2026-11-28T09:00:00+05:30`. The backend runs in `Asia/Kolkata`. The frontend never uses its own clock for business logic (see `/demo/advance-day`).
@@ -28,6 +28,12 @@ This file is the source of truth for the frontend and the backend. Any change to
 
 - **Chat history lives in frontend memory.** There is no messages endpoint. The backend keeps its own short conversation context per `conversationId` (in memory is fine for the prototype).
 - **CORS:** the backend allows the Vercel frontend origin and `http://localhost:5173`.
+
+## 1.1 Authentication
+
+`POST /auth/register` accepts `{ "shopName": "Sharma Kirana", "email": "owner@example.com", "password": "at least 10 characters" }` and `POST /auth/login` accepts `{ "email": "owner@example.com", "password": "..." }`. Both return an `AuthResponse` containing a 12-hour `accessToken`, token type, expiry, and account/shop identity. Passwords are stored as BCrypt hashes. Reusing an email returns 409; invalid credentials return 401.
+
+New shops start with no customers, products, sales, or balances. Create their real inventory with `POST /products` before recording sales. The original seeded `biz-1` remains the prototype fixture and is not copied into new accounts.
 
 ---
 
@@ -189,7 +195,7 @@ interface ConfirmResult {
 
 ---
 
-## 4. Endpoints (15)
+## 4. Endpoints (18)
 
 ### Read endpoints
 
@@ -199,6 +205,7 @@ interface ConfirmResult {
 | GET | `/customers` | `Customer[]`, balance descending, then name |
 | GET | `/customers/{id}` | `CustomerDetail`, or 404 |
 | GET | `/products` | `Product[]`, by name |
+| POST | `/products` | Creates a product in the authenticated shop and returns `Product` |
 | GET | `/sales` | `Sale[]`, newest first, max 20 |
 | GET | `/tasks?status=PENDING` | `Task[]`, by `dueAt` ascending. `status` is `PENDING` (default) or `DONE`. |
 | GET | `/tasks/due` | `Task[]`: pending tasks with `dueAt <= now` (backend clock) |

@@ -1,5 +1,6 @@
 package com.vaani.entity;
 
+import com.vaani.config.SeedConfig;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -17,6 +18,9 @@ public class AssistantAction {
 
     @Column(name = "conversation_id", nullable = false)
     private String conversationId;
+
+    @Column(name = "business_id", nullable = false)
+    private String businessId = SeedConfig.BIZ_ID;
 
     @Column(name = "intent", nullable = false)
     private String intent;
@@ -58,6 +62,9 @@ public class AssistantAction {
     public String getConversationId() {
         return conversationId;
     }
+
+    public String getBusinessId() { return businessId; }
+    public void setBusinessId(String businessId) { this.businessId = businessId; }
 
     public void setConversationId(String conversationId) {
         this.conversationId = conversationId;

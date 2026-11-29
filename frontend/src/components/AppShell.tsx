@@ -1,7 +1,8 @@
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, LogOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useSearchParams } from "react-router-dom";
 import { useChat } from "../state/chat";
+import { useAuth } from "../AuthContext";
 import { BottomNav, SideNav } from "./BottomNav";
 import { DemoPanel } from "./DemoPanel";
 import { EditProposalSheet } from "./EditProposalSheet";
@@ -57,6 +58,7 @@ function useTextFieldFocused() {
 
 export function AppShell() {
   const { dueCount } = useChat();
+  const { session, signOut } = useAuth();
   const [params] = useSearchParams();
   const [demoEnabled, setDemoEnabled] = useState(readDemoFlag);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -83,7 +85,7 @@ export function AppShell() {
       <img src="/favicon.svg" alt="" className="h-10 w-10 rounded-xl" />
       <span className="leading-none">
         <span className="block font-display text-[23px] font-extrabold tracking-tight text-leaf">VAANI</span>
-        <span className="mt-1 block text-[13px] text-ink-soft">Bolo, VAANI likh lega</span>
+        <span className="mt-1 block max-w-[190px] truncate text-[13px] text-ink-soft">{session?.account.shopName ?? "Bolo, VAANI likh lega"}</span>
       </span>
     </button>
   );
@@ -95,16 +97,21 @@ export function AppShell() {
   );
 
   const badges = { "/assistant": dueCount, "/tasks": dueCount };
+  const signOutButton = (
+    <button type="button" onClick={signOut} className="tap flex items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-ink-soft hover:bg-white" aria-label="Sign out">
+      <LogOut className="h-5 w-5" aria-hidden /> Sign out
+    </button>
+  );
 
   return (
     <div className="flex h-[var(--app-h,100dvh)] bg-cream">
-      <SideNav badges={badges} brand={brand} footer={demoButton} />
+      <SideNav badges={badges} brand={brand} footer={<div className="space-y-2">{demoButton}{signOutButton}</div>} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="pt-safe shrink-0 border-b border-cream-line bg-cream md:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-4">
             {brand}
-            {demoButton}
+            <div className="flex items-center gap-1">{demoButton}{signOutButton}</div>
           </div>
         </header>
 

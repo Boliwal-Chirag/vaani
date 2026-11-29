@@ -1,4 +1,5 @@
 // The ONLY place that talks to the network. Everything else goes through endpoints.ts.
+import { readSession } from "../authSession";
 
 // Order: VITE_API_BASE_URL (Vercel env var or .env.production) > the deployed Render backend in production builds > "/api/v1" in dev (mocks).
 const RENDER_BACKEND = "https://vaani-backend-j90i.onrender.com/api/v1";
@@ -28,6 +29,8 @@ interface RequestOptions {
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
+  const accessToken = readSession()?.accessToken;
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   let body: BodyInit | undefined;
   if (opts.form) {
     // Do NOT set Content-Type: the browser adds the multipart boundary.
@@ -49,6 +52,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   }
 
   if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event("vaani:unauthorized"));
     let code = `HTTP_${res.status}`;
     let message = "Something went wrong. Please try again.";
     try {

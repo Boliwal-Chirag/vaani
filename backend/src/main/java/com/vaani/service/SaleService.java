@@ -1,7 +1,7 @@
 package com.vaani.service;
 
 import com.vaani.config.ClockConfig;
-import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import com.vaani.dto.SaleDto;
 import com.vaani.dto.SaleItemDto;
 import com.vaani.entity.Sale;
@@ -27,7 +27,7 @@ public class SaleService {
 
     /** Most recent 20 sales, newest first. */
     public List<SaleDto> findRecent() {
-        return saleRepo.findRecent20(SeedConfig.BIZ_ID, PageRequest.of(0, 20))
+        return saleRepo.findRecent20(TenantContext.businessId(), PageRequest.of(0, 20))
                 .stream()
                 .map(this::toDto)
                 .toList();

@@ -15,6 +15,10 @@ npm run dev                    # http://localhost:5173
 
 Open it in Chrome DevTools mobile view at 390px wide. The whole demo works with no backend.
 
+Account creation and real shop-specific data require the backend. With the Docker Compose stack running, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_API_BASE_URL=http://localhost:8080/api/v1` and `VITE_USE_MOCKS=false`, then run Vite. Mock mode is a shared sample dataset and does not test account isolation.
+
+New account registration creates an empty shop. Add the shop's products in **Stock** before recording sales; customer balances and sales are never copied from the demo shop.
+
 - `npm run typecheck` checks the types.
 - `npm run build` makes a production build in `dist/`.
 - `npm run preview` serves the build on your LAN. The mic needs HTTPS, so on a phone use the Vercel URL or an HTTPS tunnel.

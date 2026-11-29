@@ -29,6 +29,11 @@ export interface Product {
   isLowStock: boolean;                // currentStock < lowStockThreshold
 }
 
+export interface CreateProductInput {
+  name: string; unit: string; price: Money; currentStock: number;
+  lowStockThreshold: number; aliases?: string;
+}
+
 export interface SaleItem {
   productId: string; productName: string;
   quantity: number; unitPrice: Money; lineTotal: Money;

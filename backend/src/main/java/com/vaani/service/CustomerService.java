@@ -1,7 +1,7 @@
 package com.vaani.service;
 
 import com.vaani.config.ClockConfig;
-import com.vaani.config.SeedConfig;
+import com.vaani.config.TenantContext;
 import com.vaani.dto.CustomerDetailDto;
 import com.vaani.dto.CustomerDto;
 import com.vaani.dto.LedgerEntryDto;
@@ -37,8 +37,8 @@ public class CustomerService {
 
     /** Compute balance = sum(sales) − sum(payments) for one customer. */
     public long computeBalance(String customerId) {
-        long totalSales = saleRepo.sumTotalByCustomer(customerId, SeedConfig.BIZ_ID);
-        long totalPayments = paymentRepo.sumByCustomer(customerId, SeedConfig.BIZ_ID);
+        long totalSales = saleRepo.sumTotalByCustomer(customerId, TenantContext.businessId());
+        long totalPayments = paymentRepo.sumByCustomer(customerId, TenantContext.businessId());
         return totalSales - totalPayments;
     }
 
@@ -51,7 +51,7 @@ public class CustomerService {
      * (API.md §4: "balance descending, then name").
      */
     public List<CustomerDto> findAll() {
-        return customerRepo.findAllByBusinessIdOrderByNameAsc(SeedConfig.BIZ_ID)
+        return customerRepo.findAllByBusinessIdOrderByNameAsc(TenantContext.businessId())
                 .stream()
                 .map(this::toDto)
                 .sorted(Comparator.comparingLong(CustomerDto::outstandingBalance).reversed()
@@ -61,7 +61,7 @@ public class CustomerService {
 
     /** Customer detail with ledger (newest first) or 404. */
     public CustomerDetailDto findById(String id) {
-        Customer c = customerRepo.findById(id)
+        Customer c = customerRepo.findOwnedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found: " + id));
 
         long balance = computeBalance(id);
@@ -76,9 +76,9 @@ public class CustomerService {
 
     private List<LedgerEntryDto> buildLedger(Customer c) {
         List<Sale> sales = saleRepo.findByCustomerIdAndBusinessIdOrderByCreatedAtAsc(
-                c.getId(), SeedConfig.BIZ_ID);
+                c.getId(), TenantContext.businessId());
         List<Payment> payments = paymentRepo.findByCustomerIdAndBusinessIdOrderByCreatedAtDesc(
-                c.getId(), SeedConfig.BIZ_ID);
+                c.getId(), TenantContext.businessId());
 
         // Merge into a single chronological stream (ascending)
         record RawEntry(String id, java.time.OffsetDateTime at, String type,
