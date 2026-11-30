@@ -35,7 +35,7 @@ Open [http://localhost:5173](http://localhost:5173). Mock mode uses sample data;
 You need Docker Desktop with Docker Compose. From the repository root in PowerShell:
 
 ````powershell
-Copy-Item .env.docker.example .env
+Copy-Item .env.example .env
 notepad .env
 ````
 
