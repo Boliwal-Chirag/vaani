@@ -11,10 +11,10 @@ inside the Compose network. PostgreSQL data is kept in the `postgres_data` volum
 
 ## Start
 
-From the repository root in PowerShell:
+A `.env` file is optional for local use. To customize settings, from the repository root in PowerShell:
 
 ```powershell
-Copy-Item .env.docker.example .env
+Copy-Item .env.example .env
 notepad .env
 ```
 
@@ -24,7 +24,7 @@ Add your `GEMINI_API_KEY` to `.env` if you have one. Set `JWT_SECRET` to a priva
 (1..4 | ForEach-Object { [guid]::NewGuid().ToString('N') }) -join ''
 ```
 
-Paste the output after `JWT_SECRET=` in `.env`, then save the file. The app refuses to start without a signing secret; never reuse the local value for a public deployment.
+Paste the output after `JWT_SECRET=` in `.env`, then save the file. If you skip this, the app starts with a built-in development-only secret; never use that default for a public deployment.
 
 ```powershell
 docker compose up --build
@@ -45,7 +45,7 @@ To also delete the local database volume and its data:
 docker compose down --volumes
 ```
 
-The default credentials in `.env.docker.example` are for local development only. Never use
+The default credentials in `.env.example` are for local development only. Never use
 them for a public deployment. Keep `.env` private; it is ignored by Git.
 
 ## Use mocks instead

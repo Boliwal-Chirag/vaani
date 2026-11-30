@@ -26,7 +26,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      # Dev-only default so the app starts without a .env file. Override JWT_SECRET for any real deployment.
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me-0123456789abcdef}
     depends_on:
       db:
         condition: service_healthy
